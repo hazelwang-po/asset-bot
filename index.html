@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Task Force Asset Bot</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: #f4f3ef;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .chat-shell {
+      width: 100%;
+      max-width: 480px;
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 4px 40px rgba(0,0,0,0.10);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-header {
+      background: #0f1f3d;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-avatar {
+      width: 38px; height: 38px; border-radius: 50%;
+      background: #1a3260;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .header-avatar svg { width: 18px; height: 18px; stroke: #7eb8f7; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .header-title { font-size: 15px; font-weight: 600; color: #ffffff; letter-spacing: -0.01em; }
+    .header-sub { font-size: 12px; color: #7eb8f7; margin-top: 1px; }
+    .status-pill { margin-left: auto; display: flex; align-items: center; gap: 5px; background: #1a3260; border-radius: 20px; padding: 4px 10px; }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+    .status-text { font-size: 11px; color: #7eb8f7; }
+
+    .messages {
+      padding: 20px 18px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 260px;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .messages::-webkit-scrollbar { width: 4px; }
+    .messages::-webkit-scrollbar-thumb { background: #e0e0e0; border-radius: 2px; }
+
+    .msg { display: flex; gap: 8px; align-items: flex-end; }
+    .msg.bot { flex-direction: row; }
+    .msg.user { flex-direction: row-reverse; }
+
+    .bubble {
+      padding: 11px 15px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 82%;
+    }
+    .bot .bubble { background: #f0f4fc; color: #0f1f3d; border-bottom-left-radius: 5px; }
+    .user .bubble { background: #0f1f3d; color: #ffffff; border-bottom-right-radius: 5px; }
+
+    .msg-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 10px; font-weight: 600;
+    }
+    .bot .msg-avatar { background: #0f1f3d; color: #7eb8f7; }
+    .user .msg-avatar { background: #e8eaf0; color: #555; }
+
+    .typing-bubble {
+      background: #f0f4fc;
+      border-radius: 18px; border-bottom-left-radius: 5px;
+      padding: 13px 16px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .typing-bubble span {
+      width: 6px; height: 6px; border-radius: 50%; background: #a0b4d0;
+      animation: bounce 1.2s infinite;
+    }
+    .typing-bubble span:nth-child(2) { animation-delay: 0.18s; }
+    .typing-bubble span:nth-child(3) { animation-delay: 0.36s; }
+    @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+
+    .options-area {
+      padding: 6px 18px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .opt {
+      padding: 9px 18px;
+      border-radius: 22px;
+      border: 1.5px solid #c8d8f0;
+      background: #fff;
+      color: #0f1f3d;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .opt:hover { background: #0f1f3d; color: #fff; border-color: #0f1f3d; }
+
+    .divider { height: 1px; background: #eef1f7; margin: 0 18px; }
+
+    .success-screen {
+      display: none;
+      padding: 30px 22px;
+      text-align: center;
+      flex-direction: column;
+      align-items: center;
+    }
+    .success-icon {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: #eef6ff;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 14px;
+    }
+    .success-icon svg { width: 24px; height: 24px; stroke: #2563eb; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .success-title { font-size: 17px; font-weight: 600; color: #0f1f3d; margin-bottom: 8px; }
+    .success-sub { font-size: 13px; color: #6b7a99; line-height: 1.65; margin-bottom: 20px; max-width: 340px; }
+
+    .email-preview {
+      text-align: left;
+      background: #f4f7fd;
+      border-radius: 12px;
+      border: 1px solid #dde6f5;
+      padding: 14px 16px;
+      font-size: 12px;
+      color: #4a5a7a;
+      line-height: 1.85;
+      width: 100%;
+    }
+    .email-preview strong { color: #0f1f3d; font-weight: 600; }
+    .preview-label { font-size: 11px; color: #9aaac0; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .restart-btn {
+      margin-top: 16px;
+      padding: 9px 22px;
+      border-radius: 22px;
+      border: 1.5px solid #c8d8f0;
+      background: #fff;
+      color: #6b7a99;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .restart-btn:hover { background: #f0f4fc; }
+
+    .chat-footer {
+      background: #f8f9fc;
+      border-top: 1px solid #eef1f7;
+      padding: 10px 18px;
+    }
+    .footer-text { font-size: 11px; color: #b0bcd4; }
+
+    @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+    .msg, .typing-wrap { animation: fadeUp 0.2s ease; }
+  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="chat-shell">
+
+  <div class="chat-header">
+    <div class="header-avatar">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>
+    </div>
+    <div>
+      <div class="header-title">AI Task Force</div>
+      <div class="header-sub">Asset Interest Portal</div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot" id="status-dot"></div>
+      <span class="status-text" id="status-text">Online</span>
+    </div>
+  </div>
+
+  <div class="messages" id="messages"></div>
+  <div class="options-area" id="options-area"></div>
+  <div class="divider"></div>
+
+  <div class="success-screen" id="success-screen">
+    <div class="success-icon">
+      <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="success-title">Thank you for your interest!</div>
+    <div class="success-sub">Your response has been captured. A member of our team will reach out to you shortly with more details and next steps.</div>
+    <div class="email-preview" id="email-preview"></div>
+    <button class="restart-btn" onclick="restart()">Submit another response</button>
+  </div>
+
+  <div class="chat-footer">
+    <div class="footer-text">AI Task Force · Asset Interest Portal · Your response will be shared with the team.</div>
+  </div>
+
+</div>
+
+<script>
+  /* ================================================================
+     CONFIG
+  ================================================================ */
+  const POWER_AUTOMATE_URL = "";
+  const OWNER_EMAIL        = "hazel.wang1@studio.ey.com";
+
+  /* ================================================================
+     ASSETS & OPTIONS
+  ================================================================ */
+  const ASSETS = [
+    "Copilot Agent",
+    "Declarative Agent",
+    "GitHub Copilot Agent"
+  ];
+
+  const USE_TYPES = [
+    "Personal exploration",
+    "Project use"
+  ];
+
+  /* ================================================================
+     BOT ENGINE
+  ================================================================ */
+  let state = { asset: null, useType: null };
+
+  const messagesEl  = document.getElementById("messages");
+  const optionsEl   = document.getElementById("options-area");
+  const successEl   = document.getElementById("success-screen");
+  const emailPrevEl = document.getElementById("email-preview");
+
+  function scrollDown() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+  function addMsg(text, who) {
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + who;
+    const av = document.createElement("div");
+    av.className = "msg-avatar";
+    av.textContent = who === "bot" ? "AI" : "You";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    wrap.appendChild(av);
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+    scrollDown();
+  }
+
+  function showTyping() {
+    const wrap = document.createElement("div");
+    wrap.className = "msg bot typing-wrap";
+    wrap.id = "typing";
+    const av = document.createElement("div");
+    av.className = "msg-avatar";
+    av.textContent = "AI";
+    const t = document.createElement("div");
+    t.className = "typing-bubble";
+    t.innerHTML = "<span></span><span></span><span></span>";
+    wrap.appendChild(av);
+    wrap.appendChild(t);
+    messagesEl.appendChild(wrap);
+    scrollDown();
+  }
+
+  function removeTyping() {
+    const t = document.getElementById("typing");
+    if (t) t.remove();
+  }
+
+  function clearOptions() { optionsEl.innerHTML = ""; }
+
+  function showOptions(opts, handler) {
+    clearOptions();
+    opts.forEach(o => {
+      const btn = document.createElement("button");
+      btn.className = "opt";
+      btn.textContent = o;
+      btn.onclick = () => handler(o);
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function botSay(text, delay, then) {
+    setTimeout(() => {
+      showTyping();
+      setTimeout(() => {
+        removeTyping();
+        addMsg(text, "bot");
+        if (then) then();
+      }, 850);
+    }, delay || 0);
+  }
+
+  /* ── Step 1: Which asset? ── */
+  function step1() {
+    botSay(
+      "Hi! I can help you explore available AI Task Force assets. Please select the asset you're interested in below — a member of our team will follow up with more details. Which asset would you like support with?",
+      400,
+      () => showOptions(ASSETS, (choice) => {
+        clearOptions();
+        addMsg(choice, "user");
+        state.asset = choice;
+        step2();
+      })
+    );
+  }
+
+  /* ── Step 2: Personal exploration or project use? ── */
+  function step2() {
+    botSay(
+      "Great choice! Is your interest in " + state.asset + " for personal exploration or project use?",
+      700,
+      () => showOptions(USE_TYPES, (choice) => {
+        clearOptions();
+        addMsg(choice, "user");
+        state.useType = choice;
+        sendToPowerAutomate().then(showSuccess);
+      })
+    );
+  }
+
+  /* ── Show success screen ── */
+  function showSuccess() {
+    messagesEl.style.display = "none";
+    optionsEl.style.display  = "none";
+    successEl.style.display  = "flex";
+
+    const now = new Date().toLocaleString("en-US", {
+      weekday: "long", year: "numeric", month: "long",
+      day: "numeric", hour: "2-digit", minute: "2-digit"
+    });
+
+    emailPrevEl.innerHTML = `
+      <div class="preview-label">Email notification sent to site owner</div>
+      <strong>To:</strong> ${OWNER_EMAIL}<br>
+      <strong>Subject:</strong> [AI Task Force] New Asset Interest — ${state.asset}<br>
+      <br>
+      Hi Hazel,<br><br>
+      A visitor on your SharePoint site has expressed interest in an AI Task Force asset. Please see their details below and follow up at your earliest convenience.<br><br>
+      <strong>Asset of interest:</strong> ${state.asset}<br>
+      <strong>Purpose:</strong> ${state.useType}<br>
+      <strong>Submitted:</strong> ${now}<br><br>
+      — AI Task Force Asset Interest Bot
+    `;
+  }
+
+  /* ── Power Automate trigger ── */
+  async function sendToPowerAutomate() {
+    const payload = {
+      asset:     state.asset,
+      useType:   state.useType,
+      timestamp: new Date().toISOString()
+    };
+
+    if (!POWER_AUTOMATE_URL) {
+      console.log("No Power Automate URL configured. Payload:", payload);
+      return;
+    }
+
+    try {
+      await fetch(POWER_AUTOMATE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.error("Power Automate trigger failed:", err);
+    }
+  }
+
+  /* ── Restart ── */
+  function restart() {
+    state = { asset: null, useType: null };
+    messagesEl.innerHTML = "";
+    messagesEl.style.display = "flex";
+    optionsEl.style.display  = "flex";
+    successEl.style.display  = "none";
+    step1();
+  }
+
+  step1();
+</script>
+
+</body>
+</html>
